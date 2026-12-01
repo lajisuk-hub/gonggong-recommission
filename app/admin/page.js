@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabase, uploadFile, SETTINGS_ID } from '@/lib/supabase'
+import { loadEvidence, updateEvidence } from '@/lib/evidence'
 
 const ADMIN_PW = process.env.NEXT_PUBLIC_ADMIN_PW || '1234'
 const METHOD_LABEL = { card: '카드결제', transfer: '직접이체', org: '기관결제' }
@@ -43,7 +44,7 @@ export default function Admin() {
         <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>⚙️ 결제·일정·자료 설정</button>
         <button className={tab === 'apps' ? 'on' : ''} onClick={() => setTab('apps')}>📋 신청 내역</button>
       </div>
-      {tab === 'settings' ? <SettingsPanel /> : <AppsPanel />}
+      {tab === 'settings' ? <><SettingsPanel /><EvidenceDocsPanel /></> : <AppsPanel />}
       <div className="foot"><a href="/">← 신청자 화면 보기</a></div>
     </div>
   )
@@ -160,12 +161,14 @@ function SettingsPanel() {
 function AppsPanel() {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
+  const [ev, setEv] = useState({})
 
   async function load() {
     if (!supabase) { setErr('저장소 연결이 필요합니다.'); setRows([]); return }
     const { data, error } = await supabase.from('recom_applications').select('*').order('created_at', { ascending: false })
     if (error) { setErr(error.message); setRows([]); return }
     setRows(data || [])
+    setEv(await loadEvidence())
   }
   useEffect(() => { load() }, [])
 
@@ -212,6 +215,7 @@ function AppsPanel() {
                       <>
                         {r.einvoice_email && <div>{r.einvoice_email}</div>}
                         {r.business_reg_url && <a href={r.business_reg_url} target="_blank" rel="noreferrer">고유번호증 보기</a>}
+                        <EvidenceCell row={r} ev={ev} onChange={setEv} />
                       </>
                     ) : '-'}
                   </td>
@@ -227,6 +231,100 @@ function AppsPanel() {
           </table>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── 증빙서류: 한 번만 올려 두는 사업자등록증 · 통장사본 ──
+function EvidenceDocsPanel() {
+  const [ev, setEv] = useState(null)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { loadEvidence().then(setEv) }, [])
+
+  async function onFile(key, e) {
+    const file = e.target.files?.[0]; if (!file) return
+    setMsg('올리는 중…')
+    try {
+      const url = await uploadFile(file, 'evidence')
+      setEv(await updateEvidence((d) => ({ ...d, [key]: url })))
+      setMsg('저장되었습니다 ✓')
+    } catch (e2) { setMsg('업로드 실패: ' + e2.message) }
+  }
+
+  if (!ev) return null
+  const box = (key, title) => (
+    <div style={{ flex: 1, minWidth: 200 }}>
+      <label style={{ fontWeight: 700, display: 'block', marginBottom: 6 }}>{title}</label>
+      {ev[key] && <img className="imgview" src={ev[key]} alt={title} style={{ maxHeight: 260, objectFit: 'contain', marginBottom: 8 }} />}
+      <label className="uploadbox" style={{ display: 'block' }}>
+        📎 {ev[key] ? '바꾸기' : '올리기'} (그림 또는 PDF)
+        <input type="file" accept="image/png,image/jpeg,application/pdf" hidden onChange={(e) => onFile(key, e)} />
+      </label>
+    </div>
+  )
+  return (
+    <div className="card">
+      <h2>증빙서류 (기관결제용)</h2>
+      <p className="small muted">한 번만 올려 두면 돼요. 「신청 내역」의 기관결제 줄에서 홈택스 전자계산서만 올리면, 이 두 장과 묶어 한 PDF로 메일을 보냅니다. 올리면 바로 저장돼요.</p>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        {box('bizRegUrl', '① 사업자등록증')}
+        {box('bankCopyUrl', '② 통장사본')}
+      </div>
+      {msg && <p className="center small" style={{ marginTop: 10, color: msg.includes('실패') ? 'var(--danger)' : 'var(--brand)' }}>{msg}</p>}
+    </div>
+  )
+}
+
+// ── 증빙서류: 신청 건마다 기관명 · 계산서 올리기 · PDF 보기 · 메일 보내기 ──
+function EvidenceCell({ row, ev, onChange }) {
+  const o = (ev.orgs || {})[row.id] || {}
+  const [org, setOrg] = useState(o.org || '')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setOrg(o.org || '') }, [o.org])
+
+  const saveOrg = async () => {
+    if ((o.org || '') === org.trim()) return
+    onChange(await updateEvidence((d) => { d.orgs[row.id] = { ...(d.orgs[row.id] || {}), org: org.trim() }; return d }))
+  }
+  async function onInvoice(e) {
+    const file = e.target.files?.[0]; if (!file) return
+    setMsg('계산서 올리는 중…')
+    try {
+      const url = await uploadFile(file, 'evidence/invoice')
+      onChange(await updateEvidence((d) => { d.orgs[row.id] = { ...(d.orgs[row.id] || {}), org: org.trim(), invoiceUrl: url, invoiceName: file.name }; return d }))
+      setMsg('')
+    } catch (e2) { setMsg('업로드 실패: ' + e2.message) }
+  }
+  const pdfUrl = `/api/evidence?id=${row.id}&k=${encodeURIComponent(ADMIN_PW)}&t=${Date.now()}`
+  async function send() {
+    if (!confirm(`${row.einvoice_email} 로 증빙서류를 보낼까요?`)) return
+    setBusy(true); setMsg('보내는 중…')
+    await saveOrg()
+    const r = await fetch('/api/evidence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: row.id, k: ADMIN_PW }) })
+    const j = await r.json().catch(() => ({}))
+    setBusy(false)
+    if (j.ok) { setMsg(''); onChange(await loadEvidence()) } else setMsg('⚠ ' + (j.error || '보내지 못했어요.'))
+  }
+  const ready = ev.bizRegUrl && ev.bankCopyUrl && o.invoiceUrl
+
+  return (
+    <div className="evcell">
+      <input value={org} onChange={(e) => setOrg(e.target.value)} onBlur={saveOrg} placeholder="기관명 (예: ○○어린이집)" />
+      <label className="btn sm ghost">
+        {o.invoiceUrl ? '🧾 계산서 바꾸기' : '🧾 홈택스 계산서 올리기'}
+        <input type="file" accept="image/png,image/jpeg,application/pdf" hidden onChange={onInvoice} />
+      </label>
+      {o.invoiceUrl && <a className="small" href={o.invoiceUrl} target="_blank" rel="noreferrer">올린 계산서 보기</a>}
+      {ready && (
+        <div style={{ display: 'flex', gap: 6 }}>
+          <a className="btn sm ghost" href={pdfUrl} target="_blank" rel="noreferrer" onClick={saveOrg}>📄 PDF 보기</a>
+          <button className="btn sm" onClick={send} disabled={busy}>📧 메일 보내기</button>
+        </div>
+      )}
+      {!ev.bizRegUrl || !ev.bankCopyUrl ? <div className="small muted">설정 탭에 사업자등록증·통장사본을 먼저 올려 주세요</div> : null}
+      {o.sentAt && <div className="small" style={{ color: 'var(--brand)' }}>✓ {fmt(o.sentAt)} 보냄 ({o.sentTo})</div>}
+      {msg && <div className="small" style={{ color: msg.startsWith('⚠') ? 'var(--danger)' : 'inherit' }}>{msg}</div>}
     </div>
   )
 }

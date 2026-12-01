@@ -197,3 +197,8 @@ th { background: var(--brand-light); font-size: 13px; white-space: nowrap; }
 
 .foot { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 24px; }
 .foot a { color: var(--brand); }
+
+/* 증빙서류 칸 */
+.evcell { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); min-width: 210px; }
+.evcell input { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 13px; }
+.evcell .btn.sm { padding: 7px 10px; font-size: 13px; text-align: center; text-decoration: none; cursor: pointer; }
