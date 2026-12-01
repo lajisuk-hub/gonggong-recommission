@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { supabase, uploadFile, SETTINGS_ID } from '@/lib/supabase'
+import { updateEvidence } from '@/lib/evidence'
+import EvidencePdf from './EvidencePdf'
 
 const DEFAULT_COURSE = `영유아교육디자인연구소의 국공립신규위탁 과정은 매년 1월·5월·9월, 한 해 세 번 진행하며 한 달 동안 함께 공부하는 시스템입니다.
 
@@ -21,6 +23,8 @@ export default function Home() {
   const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState('')
+  const [appId, setAppId] = useState('')
+  const [ocrMsg, setOcrMsg] = useState('')
 
   const [f, setF] = useState({
     name: '', phone: '',
@@ -28,6 +32,7 @@ export default function Home() {
     career: '', challengeCount: '', helpNeeded: '',
     paymentMethod: '',
     einvoiceEmail: '', businessRegUrl: '',
+    orgName: '', orgCeo: '', orgBizNo: '', orgAddress: '',
     paidDate: '', scheduledDate: '',
   })
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
@@ -60,6 +65,15 @@ export default function Home() {
     try {
       const url = await uploadFile(file, 'business-reg')
       set('businessRegUrl', url)
+      // 고유번호증을 읽어 기관 정보 칸을 미리 채운다(고칠 수 있음)
+      setOcrMsg('🔍 고유번호증을 읽고 있어요… (10초쯤)')
+      try {
+        const r = await fetch('/api/ocr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+        const j = await r.json()
+        if (j.error) { setOcrMsg('⚠ ' + j.error); return }
+        setF((p) => ({ ...p, orgName: j.name || p.orgName, orgCeo: j.ceo || p.orgCeo, orgBizNo: j.bizNo || p.orgBizNo, orgAddress: j.address || p.orgAddress }))
+        setOcrMsg('✓ 읽은 내용을 확인하시고, 틀린 곳은 고쳐 주세요.')
+      } catch { setOcrMsg('⚠ 자동으로 읽지 못했어요. 직접 입력해 주세요.') }
     } catch (e2) {
       setErr('사진 업로드에 실패했어요. 다시 시도해 주세요.')
     }
@@ -80,7 +94,7 @@ export default function Home() {
     setErr('')
     if (!supabase) { setErr('저장소 연결이 아직 설정되지 않았어요. 관리자에게 문의해 주세요.'); return }
     setSaving(true)
-    const { error } = await supabase.from('recom_applications').insert({
+    const { data: ins, error } = await supabase.from('recom_applications').insert({
       name: f.name.trim(),
       phone: f.phone.trim(),
       current_region: f.currentRegion.trim(),
@@ -94,9 +108,15 @@ export default function Home() {
       paid_date: f.paidDate || null,
       scheduled_date: f.scheduledDate || null,
       payment_status: '대기',
-    })
+    }).select('id').single()
+    if (error) { setSaving(false); setErr('신청 저장에 실패했어요. 잠시 후 다시 시도해 주세요.'); return }
+    if (f.paymentMethod === 'org' && ins?.id) {
+      setAppId(ins.id)
+      try {
+        await updateEvidence((d) => { d.orgs[ins.id] = { ...(d.orgs[ins.id] || {}), org: f.orgName.trim(), ceo: f.orgCeo.trim(), bizNo: f.orgBizNo.trim(), address: f.orgAddress.trim() }; return d })
+      } catch (e) { console.warn(e) }
+    }
     setSaving(false)
-    if (error) { setErr('신청 저장에 실패했어요. 잠시 후 다시 시도해 주세요.'); return }
     setSaved(true)
     go(7)
   }
@@ -252,10 +272,10 @@ export default function Home() {
 
           {f.paymentMethod === 'org' && (
             <>
-              <p>아래 기관 계좌로 이체 후, 전자계산서 발급을 위한 정보를 남겨주세요.</p>
+              <p>아래 기관 계좌로 이체 후, 고유번호증을 올려 주세요.</p>
               <AccountBox s={s} copy={copy} copied={copied} />
-              <div className="notice">📄 전자계산서 발급 안내
-{'\n'}세금계산서(전자계산서) 발급을 위해 고유번호증 사진과 받으실 이메일을 남겨주세요.</div>
+              <div className="notice">📄 증빙서류 안내
+{'\n'}고유번호증을 올리시면 신청 완료 화면에서 <b>사업자등록증 · 통장사본 · 거래명세서</b>를 PDF로 바로 받으실 수 있어요. 전자계산서는 홈택스에서 발급되어 아래 메일로 따로 갑니다.</div>
               <div className="field">
                 <label>고유번호증(사업자등록증) 사진</label>
                 {f.businessRegUrl ? (
@@ -273,6 +293,23 @@ export default function Home() {
                   </label>
                 )}
               </div>
+              {ocrMsg && <div className={'small ' + (ocrMsg.startsWith('⚠') ? 'err' : 'muted')} style={{ marginBottom: 10 }}>{ocrMsg}</div>}
+              <div className="field">
+                <label>기관명 <span className="hint">(거래명세서에 들어가요)</span></label>
+                <input type="text" value={f.orgName} onChange={(e) => set('orgName', e.target.value)} placeholder="예) ○○어린이집" />
+              </div>
+              <div className="field">
+                <label>대표자</label>
+                <input type="text" value={f.orgCeo} onChange={(e) => set('orgCeo', e.target.value)} placeholder="대표자 성함" />
+              </div>
+              <div className="field">
+                <label>고유번호 <span className="hint">(선택)</span></label>
+                <input type="text" value={f.orgBizNo} onChange={(e) => set('orgBizNo', e.target.value)} placeholder="000-00-00000" />
+              </div>
+              <div className="field">
+                <label>주소 <span className="hint">(선택)</span></label>
+                <input type="text" value={f.orgAddress} onChange={(e) => set('orgAddress', e.target.value)} placeholder="기관 주소" />
+              </div>
               <div className="field">
                 <label>전자계산서 받을 이메일</label>
                 <input type="email" value={f.einvoiceEmail} onChange={(e) => set('einvoiceEmail', e.target.value)} placeholder="example@email.com" />
@@ -286,6 +323,8 @@ export default function Home() {
             <button className="btn" onClick={() => {
               if (f.paymentMethod === 'org') {
                 if (!f.businessRegUrl) { setErr('고유번호증 사진을 올려주세요.'); return }
+                if (!f.orgName.trim()) { setErr('기관명을 입력해 주세요.'); return }
+                if (!f.orgCeo.trim()) { setErr('대표자를 입력해 주세요.'); return }
                 if (!f.einvoiceEmail.trim()) { setErr('전자계산서 받을 이메일을 입력해 주세요.'); return }
               }
               go(6)
@@ -322,6 +361,7 @@ export default function Home() {
           <div className="done-mark">✓</div>
           <h2 style={{ justifyContent: 'center' }}>신청이 접수되었습니다</h2>
           <p className="muted">{f.name}님, 참여신청이 정상 접수되었어요.{'\n'}결제 확인 후 <b>확정 문자</b>를 보내드리겠습니다.</p>
+          {f.paymentMethod === 'org' && <EvidencePdf appId={appId} form={f} />}
 
           <div style={{ textAlign: 'left', marginTop: 18 }}>
             <h2 style={{ fontSize: 17 }}><span className="n">8</span>교육과정 안내 자료</h2>
