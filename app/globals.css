@@ -203,25 +203,39 @@ th { background: var(--brand-light); font-size: 13px; white-space: nowrap; }
 .evcell input { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 13px; }
 .evcell .btn.sm { padding: 7px 10px; font-size: 13px; text-align: center; text-decoration: none; cursor: pointer; }
 
-/* 거래명세서 (PDF로 찍는 용, 폭 고정) */
-.stmt { width: 660px; background: #fff; color: #222; padding: 34px 34px 30px; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; }
-.stmt-head { text-align: center; border-bottom: 3px double #2f6f5e; padding-bottom: 14px; margin-bottom: 16px; }
-.stmt-title { font-size: 30px; font-weight: 800; letter-spacing: 8px; color: #1f4d41; }
-.stmt-meta { display: flex; justify-content: center; gap: 28px; margin-top: 10px; color: #444; }
-.stmt-meta b { color: #2f6f5e; margin-right: 6px; }
-.stmt table { width: 100%; border-collapse: collapse; }
-.stmt-info td { border: 1px solid #b9cfc8; padding: 8px 9px; vertical-align: middle; word-break: keep-all; }
-.stmt-info .role { width: 74px; text-align: center; font-weight: 700; background: #2f6f5e; color: #fff; }
-.stmt-info .role.gold { background: #c98a3a; }
-.stmt-info .lb { width: 74px; background: #eef5f2; font-weight: 700; text-align: center; color: #2f4f46; }
-.stmt-info .gap td { border: 0; padding: 4px; }
-.stmt-items { margin-top: 18px; }
-.stmt-items th { background: #2f6f5e; color: #fff; padding: 9px 6px; border: 1px solid #2f6f5e; }
-.stmt-items td { border: 1px solid #b9cfc8; padding: 11px 8px; text-align: center; }
-.stmt-items .l { text-align: left; } .stmt-items .r { text-align: right; }
-.stmt-total { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 13px 18px; background: #eef5f2; border-radius: 8px; font-weight: 700; }
-.stmt-total b { font-size: 21px; color: #1f4d41; }
-.stmt-pay { margin-top: 10px; color: #555; }
-.stmt-foot { margin-top: 26px; text-align: center; line-height: 2; font-size: 14px; }
-.stmt-foot .org { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
-.stmt-foot img { width: 58px; height: 58px; object-fit: contain; }
+/* 거래명세서 (PDF로 찍는 용, 폭 고정) — 원장님 홈택스 전자계산서 인쇄 모양과 같게 */
+.tx { width: 1040px; background: #fff; color: #222; padding: 8px; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 15px; }
+.tx table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tx td { border: 1px solid #c9ccd6; padding: 6px 8px; vertical-align: middle; line-height: 1.3; }
+.tx .box { border: 2px solid #3d4a6b; }
+.tx .top td { height: 50px; }
+.tx .title { font-size: 34px; font-weight: 800; text-align: center; letter-spacing: 2px; }
+.tx .hd { background: #f3f4f7; font-weight: 700; text-align: center; }
+.tx .big { font-size: 22px; font-weight: 600; text-align: center; }
+.tx .parties { display: flex; border-top: 2px solid #3d4a6b; }
+.tx .parties > table { width: 50%; }
+.tx .sup { border-top: 2px solid #e8737c; }
+.tx .rcv { border-top: 2px solid #4b63d0; border-left: 2px solid #3d4a6b; }
+.tx .side { text-align: center; font-weight: 700; font-size: 16px; line-height: 1.7; padding: 0; }
+.tx .sup .side { background: #f8c9cd; color: #d0343f; }
+.tx .rcv .side { background: #c9d7ef; color: #2f55b8; }
+.tx .lb { text-align: center; font-size: 14px; font-weight: 600; line-height: 1.15; padding: 4px; }
+.tx .sup td { border-color: #efb3b8; }
+.tx .rcv td { border-color: #b3c1ee; }
+.tx .sup .lb { background: #fbe2e4; color: #d0343f; }
+.tx .rcv .lb { background: #e6ecfa; color: #2f55b8; }
+.tx .parties td { height: 44px; font-size: 14px; }
+.tx .parties td.big { font-size: 22px; }
+.tx .parties td.tall { height: 64px; }
+.tx .rcv td.half { height: 32px; }
+.tx .name { position: relative; }
+.tx .name img { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 50px; height: 50px; object-fit: contain; }
+.tx .mid { border-top: 2px solid #d6338a; }
+.tx .r { text-align: right; }
+.tx .c { text-align: center; }
+.tx .items td, .tx .sum td, .tx .mid td { height: 40px; }
+.tx .rcpt { font-weight: 700; font-size: 16px; text-align: center; }
+.tx .foot { display: flex; align-items: center; justify-content: space-between; padding: 18px 10px 4px; }
+.tx .foot .note { color: #444; font-size: 15px; line-height: 1.8; }
+.tx .foot .org { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
+.tx .foot img { width: 64px; height: 64px; object-fit: contain; }
