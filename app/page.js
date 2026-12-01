@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, uploadFile, SETTINGS_ID } from '@/lib/supabase'
 import { updateEvidence } from '@/lib/evidence'
-import EvidencePdf from './EvidencePdf'
 
 const DEFAULT_COURSE = `영유아교육디자인연구소의 국공립신규위탁 과정은 매년 1월·5월·9월, 한 해 세 번 진행하며 한 달 동안 함께 공부하는 시스템입니다.
 
@@ -23,7 +22,6 @@ export default function Home() {
   const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState('')
-  const [appId, setAppId] = useState('')
   const [ocrMsg, setOcrMsg] = useState('')
 
   const [f, setF] = useState({
@@ -111,10 +109,11 @@ export default function Home() {
     }).select('id').single()
     if (error) { setSaving(false); setErr('신청 저장에 실패했어요. 잠시 후 다시 시도해 주세요.'); return }
     if (f.paymentMethod === 'org' && ins?.id) {
-      setAppId(ins.id)
       try {
         await updateEvidence((d) => { d.orgs[ins.id] = { ...(d.orgs[ins.id] || {}), org: f.orgName.trim(), ceo: f.orgCeo.trim(), bizNo: f.orgBizNo.trim(), address: f.orgAddress.trim() }; return d })
       } catch (e) { console.warn(e) }
+      // 원장님 카톡으로 알림 (증빙서류는 원장님이 확인·수정 후 직접 보냄)
+      fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: ins.id }) }).catch(() => {})
     }
     setSaving(false)
     setSaved(true)
@@ -361,7 +360,7 @@ export default function Home() {
           <div className="done-mark">✓</div>
           <h2 style={{ justifyContent: 'center' }}>신청이 접수되었습니다</h2>
           <p className="muted">{f.name}님, 참여신청이 정상 접수되었어요.{'\n'}결제 확인 후 <b>확정 문자</b>를 보내드리겠습니다.</p>
-          {f.paymentMethod === 'org' && <EvidencePdf appId={appId} form={f} />}
+          {f.paymentMethod === 'org' && <div className="notice" style={{ textAlign: 'left', marginTop: 14 }}>📄 증빙서류(사업자등록증 · 통장사본 · 거래명세서)는 확인 후 따로 보내 드릴게요. 전자계산서는 홈택스에서 발급되어 적어 주신 메일로 갑니다.</div>}
 
           <div style={{ textAlign: 'left', marginTop: 18 }}>
             <h2 style={{ fontSize: 17 }}><span className="n">8</span>교육과정 안내 자료</h2>

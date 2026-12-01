@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, uploadFile, SETTINGS_ID } from '@/lib/supabase'
 import { loadEvidence, updateEvidence } from '@/lib/evidence'
-import { DEFAULT_ITEM, DEFAULT_AMOUNT } from '../EvidencePdf'
+import { DEFAULT_ITEM, DEFAULT_AMOUNT, EvidenceEditor } from '../EvidencePdf'
 
 const ADMIN_PW = process.env.NEXT_PUBLIC_ADMIN_PW || '1234'
 const METHOD_LABEL = { card: '카드결제', transfer: '직접이체', org: '기관결제' }
@@ -163,6 +163,7 @@ function AppsPanel() {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   const [ev, setEv] = useState({})
+  const [editRow, setEditRow] = useState(null)
 
   async function load() {
     if (!supabase) { setErr('저장소 연결이 필요합니다.'); setRows([]); return }
@@ -216,7 +217,7 @@ function AppsPanel() {
                       <>
                         {r.einvoice_email && <div>{r.einvoice_email}</div>}
                         {r.business_reg_url && <a href={r.business_reg_url} target="_blank" rel="noreferrer">고유번호증 보기</a>}
-                        <EvidenceCell row={r} ev={ev} />
+                        <EvidenceCell row={r} ev={ev} onOpen={() => setEditRow(r)} />
                       </>
                     ) : '-'}
                   </td>
@@ -232,6 +233,7 @@ function AppsPanel() {
           </table>
         </div>
       )}
+      {editRow && <EvidenceEditor row={editRow} ev={ev} onClose={() => { setEditRow(null); load() }} onChanged={() => loadEvidence().then(setEv)} />}
     </div>
   )
 }
@@ -293,16 +295,17 @@ function EvidenceDocsPanel() {
 }
 
 // ── 신청 건마다: 기관 정보 · 보관된 증빙서류 PDF · 카톡 알림 상태 ──
-function EvidenceCell({ row, ev }) {
-  const o = (ev.orgs || {})[row.id]
-  if (!o) return null
+function EvidenceCell({ row, ev, onOpen }) {
+  const o = (ev.orgs || {})[row.id] || {}
+  const org = o.fields?.rName || o.org
   return (
     <div className="evcell">
-      <div><b>{o.org}</b>{o.ceo ? ` · 대표 ${o.ceo}` : ''}</div>
+      {org && <div><b>{org}</b>{o.ceo ? ` · 대표 ${o.ceo}` : ''}</div>}
       {o.bizNo && <div className="small muted">고유번호 {o.bizNo}</div>}
+      <button className="btn sm" onClick={onOpen}>📝 거래명세서 보기·고치기</button>
       {o.pdfUrl
-        ? <a className="btn sm ghost" href={o.pdfUrl} target="_blank" rel="noreferrer">📄 증빙서류 PDF</a>
-        : <div className="small muted">PDF 아직 없음 (신청자 완료 화면에서 만들어져요)</div>}
+        ? <a className="btn sm ghost" href={o.pdfUrl} target="_blank" rel="noreferrer">📄 만든 PDF 열기{o.pdfAt ? ` (${fmt(o.pdfAt)})` : ''}</a>
+        : <div className="small muted">PDF 아직 안 만듦</div>}
       {o.notifiedAt && <div className="small" style={{ color: 'var(--brand)' }}>✓ 카톡 알림 {fmt(o.notifiedAt)}</div>}
       {!o.notifiedAt && o.notifyError && <div className="small" style={{ color: 'var(--danger)' }}>카톡 알림 실패: {o.notifyError}</div>}
     </div>

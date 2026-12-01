@@ -239,3 +239,14 @@ th { background: var(--brand-light); font-size: 13px; white-space: nowrap; }
 .tx .foot .note { color: #444; font-size: 15px; line-height: 1.8; }
 .tx .foot .org { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
 .tx .foot img { width: 64px; height: 64px; object-fit: contain; }
+/* 관리자: 거래명세서 보기·고치기 창 */
+.evmodal { position: fixed; inset: 0; background: rgba(20,30,40,.55); z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding: 24px 12px; overflow: auto; }
+.evbox { background: #fff; border-radius: 14px; width: min(1110px, 100%); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.evbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.evtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 16px; }
+.evtools input { width: 120px; margin-left: 6px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 8px; }
+.evmsg { margin: 0 16px 8px; }
+.evpreview { overflow-x: auto; padding: 4px 16px 20px; }
+.tx .editable { display: inline-block; min-width: 18px; min-height: 1.2em; outline: 1px dashed transparent; outline-offset: 2px; border-radius: 3px; cursor: text; }
+.tx .editable:hover { outline-color: #d8a24a; background: #fffaf0; }
+.tx .editable:focus { outline: 2px solid #c9a55c; background: #fffdf6; }
